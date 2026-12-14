@@ -1,0 +1,655 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#071426">
+<title>JARVIS V3 - The Boss</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#071426;color:#eaf6ff;
+ font-family:Arial,sans-serif;text-align:center
+}
+header{padding:22px 10px}
+h1{color:#00d9ff;letter-spacing:5px}
+.container{max-width:650px;margin:auto;padding:12px}
+.card{
+ background:#10243a;border:1px solid #1b4664;
+ border-radius:16px;padding:16px;margin:12px 0
+}
+#status{color:#00e5a0;font-size:13px}
+#output{
+ min-height:110px;text-align:left;line-height:1.7;
+ white-space:pre-wrap;color:#d8efff
+}
+input{
+ width:100%;padding:14px;border-radius:9px;
+ border:1px solid #42647e;background:#071426;
+ color:white;margin:8px 0;font-size:16px
+}
+button{
+ background:#00bfe8;color:#001321;border:0;
+ border-radius:10px;padding:13px 17px;
+ font-weight:bold;margin:5px;cursor:pointer
+}
+.secondary{background:#23445e;color:white}
+.mic{font-size:27px;border-radius:50%;width:75px;height:75px}
+.active{background:#e04747;color:white}
+.small{font-size:12px;color:#9bb2c5}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>J.A.R.V.I.S</h1>
+<p>V3 • THE BOSS EDITION</p>
+<div id="status">SYSTEM READY</div>
+</header>
+
+<div class="container">
+
+<div class="card">
+<div class="small">JARVIS RESPONSE</div>
+<div id="output">Hello The Boss! Main JARVIS hoon. Aapka system ready hai.</div>
+</div>
+
+<div class="card">
+<input id="command" placeholder="Type your command...">
+<button onclick="processCommand()">SEND</button>
+<br>
+<button class="mic" id="micButton" onclick="toggleMic()">🎙️</button>
+<p id="micStatus" class="small">Microphone OFF</p>
+<button class="secondary" onclick="stopSpeaking()">STOP VOICE</button>
+</div>
+
+<div class="card">
+<h3>VOICE SETTINGS</h3>
+<button class="secondary" onclick="setLanguage('hi-IN')">Hindi / Hinglish</button>
+<button class="secondary" onclick="setLanguage('en-IN')">English</button>
+<button class="secondary" onclick="loadVoices()">Refresh Male Voice</button>
+<p id="voiceStatus" class="small">Voice loading...</p>
+</div>
+
+<div class="card">
+<h3>THE BOSS PROFILE</h3>
+<p>Creator: Priyanshu Gupta</p>
+<p>Identity: THE BOSS</p>
+<input id="locationInput" placeholder="Private location">
+<button onclick="saveLocation()">SAVE PROFILE</button>
+<p class="small">Location sirf is browser ke local storage mein save hogi.</p>
+</div>
+
+<div class="card">
+<h3>QUICK COMMANDS</h3>
+<button class="secondary" onclick="quick('time batao')">TIME</button>
+<button class="secondary" onclick="quick('aaj ki date batao')">DATE</button>
+<button class="secondary" onclick="quick('India ki capital kya hai')">INDIA GK</button>
+<button class="secondary" onclick="quick('Who created you?')">CREATOR</button>
+</div>
+
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+
+let recognition = null;
+let listening = false;
+let manuallyStopped = false;
+let micRestartTimer = null;
+let speechLanguage = "hi-IN";
+let selectedVoice = null;
+let voices = [];
+
+/* VOICE SYSTEM */
+
+function loadVoices(){
+ if(!("speechSynthesis" in window)){
+  $("voiceStatus").textContent="Speech not supported";
+  return;
+ }
+
+ voices = speechSynthesis.getVoices();
+
+ const hindiVoices = voices.filter(v =>
+  v.lang && (v.lang.toLowerCase().startsWith("hi"))
+ );
+
+ const englishVoices = voices.filter(v =>
+  v.lang && v.lang.toLowerCase().startsWith("en")
+ );
+
+ const candidates = [...hindiVoices,...englishVoices];
+
+ // Browser voice lists do not reliably expose gender.
+ // Prefer likely male voice names when available.
+ const maleHints = [
+  "male","ravi","amit","rahul","arjun","daniel",
+  "david","mark","james","guy"
+ ];
+
+ selectedVoice =
+  candidates.find(v =>
+   maleHints.some(h => v.name.toLowerCase().includes(h))
+  ) ||
+  hindiVoices[0] ||
+  englishVoices[0] ||
+  voices[0] ||
+  null;
+
+ $("voiceStatus").textContent = selectedVoice
+  ? "Selected voice: "+selectedVoice.name+" ("+selectedVoice.lang+")"
+  : "Default phone voice will be used";
+}
+
+if("speechSynthesis" in window){
+ loadVoices();
+ speechSynthesis.onvoiceschanged=loadVoices;
+}
+
+function speak(text){
+ $("output").textContent=text;
+
+ if(!("speechSynthesis" in window)) return;
+
+ speechSynthesis.cancel();
+
+ const utter = new SpeechSynthesisUtterance(text);
+ utter.voice=selectedVoice;
+
+ const hasHindi=/[\u0900-\u097F]/.test(text);
+ utter.lang=hasHindi ? "hi-IN" : "en-IN";
+
+ utter.rate=0.92;
+ utter.pitch=0.85;
+ utter.volume=1;
+
+ speechSynthesis.speak(utter);
+}
+
+function stopSpeaking(){
+ if("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+/* LANGUAGE */
+
+function setLanguage(lang){
+ speechLanguage=lang;
+ $("status").textContent=
+  lang==="hi-IN" ? "HINGLISH MODE" : "ENGLISH MODE";
+
+ speak(lang==="hi-IN"
+  ? "Hinglish mode activated, The Boss."
+  : "English mode activated, The Boss."
+ );
+}
+
+/* PRIVATE CREATOR PROFILE */
+
+function saveLocation(){
+ const location=$("locationInput").value.trim();
+
+ if(!location){
+  speak("Please enter your location first.");
+  return;
+ }
+
+ localStorage.setItem("jarvis_location",location);
+ speak("The Boss profile has been saved privately on this phone.");
+}
+
+function getLocation(){
+ return localStorage.getItem("jarvis_location") || "";
+}
+
+/* SAFE CALCULATOR */
+
+function calculate(text){
+ let s=text.toLowerCase();
+
+ const replacements=[
+  [/\b(plus|add|jodo|jod|jama)\b/g,"+"],
+  [/\b(minus|ghatao|ghata)\b/g,"-"],
+  [/\b(multiply|times|guna|gunaa)\b/g,"*"],
+  [/\b(divide|divided by|bhag|bata)\b/g,"/"]
+ ];
+
+ for(const [pattern,value] of replacements){
+  s=s.replace(pattern,value);
+ }
+
+ s=s.replace(/what is|calculate|kitna hota hai|kitna hoga/g,"");
+ s=s.replace(/[^0-9+\-*/().%\s]/g,"").trim();
+
+ if(!s || !/[+\-*/%]/.test(s)) return null;
+
+ const tokens=s.match(/\d+(?:\.\d+)?|[()+\-*/%]/g);
+ if(!tokens || tokens.join("")!==s.replace(/\s/g,"")) return null;
+
+ let pos=0;
+
+ function expression(){
+  let value=term();
+
+  while(tokens[pos]==="+" || tokens[pos]==="-"){
+   const op=tokens[pos++];
+   const right=term();
+   value=op==="+" ? value+right : value-right;
+  }
+  return value;
+ }
+
+ function term(){
+  let value=factor();
+
+  while(["*","/","%"].includes(tokens[pos])){
+   const op=tokens[pos++];
+   const right=factor();
+
+   if((op==="/" || op==="%") && right===0)
+    throw Error("Division by zero");
+
+   if(op==="*") value*=right;
+   if(op==="/") value/=right;
+   if(op==="%") value%=right;
+  }
+  return value;
+ }
+
+ function factor(){
+  if(tokens[pos]==="+"){pos++;return factor();}
+  if(tokens[pos]==="-"){pos++;return -factor();}
+
+  if(tokens[pos]==="("){
+   pos++;
+   const value=expression();
+   if(tokens[pos++]!==")") throw Error("Bracket error");
+   return value;
+  }
+
+  const token=tokens[pos++];
+  if(!token || !/^\d/.test(token)) throw Error("Invalid");
+  return Number(token);
+ }
+
+ try{
+  const result=expression();
+  if(pos!==tokens.length || !Number.isFinite(result)) return null;
+  return result;
+ }catch(e){
+  return null;
+ }
+}
+
+/* OFFLINE KNOWLEDGE */
+
+const knowledge=[
+ {
+  keys:["capital of india","india ki capital","bharat ki rajdhani"],
+  answer:"India ki capital New Delhi hai."
+ },
+ {
+  keys:["national animal of india","bharat ka rashtriya pashu"],
+  answer:"India ka national animal Bengal Tiger hai."
+ },
+ {
+  keys:["national bird of india","bharat ka rashtriya pakshi"],
+  answer:"India ka national bird Indian Peacock hai."
+ },
+ {
+  keys:["national flower of india","bharat ka rashtriya phool"],
+  answer:"India ka national flower Lotus hai."
+ },
+ {
+  keys:["first prime minister of india","india ke pehle pradhan mantri"],
+  answer:"India ke first Prime Minister Jawaharlal Nehru the."
+ },
+ {
+  keys:["first president of india","india ke pehle rashtrapati"],
+  answer:"India ke first President Dr. Rajendra Prasad the."
+ },
+ {
+  keys:["when did india get independence","india kab azad hua"],
+  answer:"India 15 August 1947 ko independent hua tha."
+ },
+ {
+  keys:["constitution of india came into force","samvidhan kab lagu hua"],
+  answer:"Indian Constitution 26 January 1950 ko lagu hua tha."
+ },
+ {
+  keys:["largest planet","sabse bada grah"],
+  answer:"Jupiter hamare solar system ka sabse bada planet hai."
+ },
+ {
+  keys:["red planet","lal grah"],
+  answer:"Mars ko Red Planet kaha jata hai."
+ },
+ {
+  keys:["chemical formula of water","pani ka formula"],
+  answer:"Water ka chemical formula H2O hai."
+ },
+ {
+  keys:["natural satellite of earth","earth ka satellite"],
+  answer:"Moon Earth ka natural satellite hai."
+ },
+ {
+  keys:["photosynthesis","plants food kaise banate"],
+  answer:"Green plants photosynthesis ke through apna food banate hain."
+ },
+ {
+  keys:["largest ocean","sabse bada mahasagar"],
+  answer:"Pacific Ocean duniya ka sabse bada ocean hai."
+ },
+ {
+  keys:["how many bones in adult human","human body me kitni bones"],
+  answer:"An adult human body usually has 206 bones."
+ },
+ {
+  keys:["brain of computer","computer ka brain"],
+  answer:"CPU ko computer ka brain kaha jata hai."
+ },
+ {
+  keys:["currency of india","india ki currency"],
+  answer:"India ki currency Indian Rupee hai."
+ },
+ {
+  keys:["sun is a star","sun kya hai","suraj kya hai"],
+  answer:"Sun ek star hai."
+ },
+ {
+  keys:["how many days in a week","week me kitne din"],
+  answer:"Ek week mein 7 days hote hain."
+ },
+ {
+  keys:["how many months in a year","year me kitne mahine"],
+  answer:"Ek year mein 12 months hote hain."
+ }
+];
+
+function findOfflineAnswer(q){
+ for(const item of knowledge){
+  if(item.keys.some(k=>q===k)) return item.answer;
+ }
+ return null;
+}
+
+/* COMMAND ENGINE */
+
+function clean(text){
+ return text.toLowerCase()
+ .replace(/[?.,!।]/g,"")
+ .replace(/\s+/g," ")
+ .trim();
+}
+
+function isGreeting(q){
+ return ["hello","hi","hey","namaste","namaskar","pranam"].includes(q);
+}
+
+function creatorQuestion(q){
+ return q.includes("who created you") ||
+ q.includes("who made you") ||
+ q.includes("kisne banaya") ||
+ q.includes("tumhara creator") ||
+ q.includes("your creator") ||
+ q.includes("the boss kaun");
+}
+
+function timeQuestion(q){
+ return q.includes("time") || q.includes("samay") ||
+ q.includes("kitne baje");
+}
+
+function dateQuestion(q){
+ return q.includes("date") || q.includes("tarikh") ||
+ q.includes("aaj ka din");
+}
+
+async function onlineSearch(question){
+ $("status").textContent="ONLINE SEARCHING";
+
+ try{
+  const hindi=/[\u0900-\u097F]/.test(question);
+  const lang=hindi?"hi":"en";
+
+  const url="https://"+lang+".wikipedia.org/w/api.php?action=query&generator=search&gsrsearch="+
+   encodeURIComponent(question)+
+   "&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&format=json&origin=*";
+
+  const response=await fetch(url);
+  if(!response.ok) throw Error("Network");
+
+  const data=await response.json();
+  const pages=data.query?.pages;
+
+  if(!pages) return "The Boss, mujhe is question ka verified answer nahi mila.";
+
+  const page=Object.values(pages)
+   .sort((a,b)=>(a.index||0)-(b.index||0))[0];
+
+  if(!page?.extract)
+   return "Mujhe abhi iska clear answer nahi mila.";
+
+  return page.extract.slice(0,900)+
+   "\n\nSource: "+lang+".wikipedia.org/wiki/"+
+   encodeURIComponent(page.title);
+
+ }catch(e){
+  return "Internet search abhi available nahi hai. Offline database mein bhi iska answer nahi mila.";
+ }
+}
+
+async function answerOne(original){
+ const q=clean(original);
+
+ if(!q) return "Please ask me something, The Boss.";
+
+ if(isGreeting(q))
+  return "Hello The Boss! Main JARVIS hoon. How can I help you?";
+
+ if(creatorQuestion(q))
+  return "My creator is Priyanshu Gupta. He is The Boss.";
+
+ if(q.includes("who are you") || q.includes("tum kaun ho"))
+  return "I am JARVIS, your personal AI assistant. My creator is Priyanshu Gupta.";
+
+ if(q.includes("mera naam") || q.includes("my name"))
+  return "Your name is Priyanshu Gupta, The Boss.";
+
+ if(q.includes("mera address") || q.includes("where do i live") ||
+    q.includes("main kahan rehta") || q.includes("my location")){
+  const loc=getLocation();
+  return loc
+   ? "The Boss, your saved location is "+loc
+   : "Your private location has not been saved on this phone yet.";
+ }
+
+ if(timeQuestion(q))
+  return "The Boss, abhi time hai "+new Date().toLocaleTimeString("en-IN");
+
+ if(dateQuestion(q))
+  return "The Boss, aaj "+new Date().toLocaleDateString("en-IN",{dateStyle:"full"});
+
+ if(q.includes("battery") || q.includes("battery level")){
+  if(navigator.getBattery){
+   try{
+    const b=await navigator.getBattery();
+    return "Battery level "+Math.round(b.level*100)+" percent hai.";
+   }catch(e){}
+  }
+  return "Battery information browser ne provide nahi ki.";
+ }
+
+ const math=calculate(original);
+ if(math!==null) return "The answer is "+math+", The Boss.";
+
+ const local=findOfflineAnswer(q);
+ if(local) return local;
+
+ if(!navigator.onLine)
+  return "The Boss, iska answer mere offline database mein nahi hai. Internet connect hone par search kar sakta hoon.";
+
+ return await onlineSearch(original);
+}
+
+async function processCommand(){
+ const input=$("command").value.trim();
+ if(!input) return;
+
+ $("status").textContent="THINKING...";
+
+ // Split only clear sequential commands.
+ const parts=input.split(/\s+(?:and then|aur phir|then)\s+/i);
+
+ const results=[];
+ for(const part of parts){
+  results.push(await answerOne(part));
+ }
+
+ speak(results.join("\n\n"));
+ $("status").textContent="SYSTEM READY";
+ $("command").value="";
+}
+
+function quick(text){
+ $("command").value=text;
+ processCommand();
+}
+
+/* MICROPHONE AUTO RESTART */
+
+function createRecognition(){
+ const SR=window.SpeechRecognition || window.webkitSpeechRecognition;
+
+ if(!SR){
+  speak("Voice recognition is not supported in this browser.");
+  return null;
+ }
+
+ const r=new SR();
+
+ r.lang=speechLanguage;
+ r.continuous=true;
+ r.interimResults=false;
+ r.maxAlternatives=1;
+
+ r.onstart=()=>{
+  listening=true;
+  $("status").textContent="JARVIS LISTENING...";
+  $("micStatus").textContent="Microphone ON - Speak now";
+  $("micButton").classList.add("active");
+ };
+
+ r.onresult=event=>{
+  const last=event.results[event.results.length-1];
+  if(!last.isFinal) return;
+
+  const transcript=last[0].transcript.trim();
+  if(!transcript) return;
+
+  $("command").value=transcript;
+  processCommand();
+ };
+
+ r.onerror=event=>{
+  $("micStatus").textContent="Mic: "+event.error;
+
+  if(event.error==="not-allowed" ||
+     event.error==="service-not-allowed"){
+   manuallyStopped=true;
+   listening=false;
+   $("status").textContent="MIC PERMISSION REQUIRED";
+  }
+ };
+
+ r.onend=()=>{
+  listening=false;
+  $("micButton").classList.remove("active");
+
+  if(!manuallyStopped && document.visibilityState==="visible"){
+   $("micStatus").textContent="Restarting microphone...";
+
+   clearTimeout(micRestartTimer);
+   micRestartTimer=setTimeout(()=>{
+    if(!manuallyStopped) startMic();
+   },900);
+  }else{
+   $("micStatus").textContent="Microphone OFF";
+  }
+ };
+
+ return r;
+}
+
+function startMic(){
+ if(manuallyStopped) return;
+
+ try{
+  if(!recognition) recognition=createRecognition();
+  if(!recognition) return;
+
+  recognition.start();
+ }catch(e){
+  clearTimeout(micRestartTimer);
+  micRestartTimer=setTimeout(()=>{
+   if(!manuallyStopped) startMic();
+  },1500);
+ }
+}
+
+function toggleMic(){
+ if(!listening && manuallyStopped){
+  manuallyStopped=false;
+  recognition=null;
+  startMic();
+  return;
+ }
+
+ if(!listening && !recognition){
+  manuallyStopped=false;
+  startMic();
+  return;
+ }
+
+ manuallyStopped=true;
+ clearTimeout(micRestartTimer);
+
+ try{
+  if(recognition) recognition.stop();
+ }catch(e){}
+
+ listening=false;
+ $("micButton").classList.remove("active");
+ $("micStatus").textContent="Microphone OFF";
+ $("status").textContent="SYSTEM READY";
+}
+
+document.addEventListener("visibilitychange",()=>{
+ if(document.visibilityState==="visible" &&
+    !manuallyStopped && recognition && !listening){
+  startMic();
+ }
+});
+
+$("command").addEventListener("keydown",e=>{
+ if(e.key==="Enter") processCommand();
+});
+
+$("locationInput").value=getLocation();
+
+window.addEventListener("online",()=>{
+ $("status").textContent="INTERNET CONNECTED";
+});
+
+window.addEventListener("offline",()=>{
+ $("status").textContent="OFFLINE MODE";
+});
+
+$("status").textContent="SYSTEM READY";
+
+</script>
+</body>
+</html>
