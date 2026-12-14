@@ -1,0 +1,14 @@
+
+{
+  "id": "./",
+  "name": "JARVIS Personal Assistant",
+  "short_name": "JARVIS",
+  "description": "Hindi English Personal Assistant",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#06111f",
+  "theme_color": "#071426",
+  "lang": "hi"
+}
