@@ -1,0 +1,473 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#06152d">
+<title>JARVIS V10</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;overflow-x:hidden;
+ background:radial-gradient(ellipse at 50% 10%,#123e70,transparent 50%),linear-gradient(145deg,#020817,#071c35,#020817);
+ color:#eafaff;font-family:Arial,sans-serif
+}
+body:before{
+ content:"";position:fixed;inset:0;pointer-events:none;
+ background-image:radial-gradient(#43d9ff 1px,transparent 1px);
+ background-size:35px 35px;opacity:.2;animation:bgmove 20s linear infinite
+}
+@keyframes bgmove{to{background-position:350px 350px}}
+.container{max-width:800px;margin:auto;padding:12px;position:relative}
+header{text-align:center;padding:20px 5px}
+h1{color:#70e7ff;letter-spacing:8px;text-shadow:0 0 20px #00bfff}
+.sub{color:#9ac9e8;letter-spacing:3px;font-size:11px}
+#status{color:#65eaff;font-size:12px;letter-spacing:2px}
+.ai-area{height:235px;display:flex;align-items:center;justify-content:center;position:relative}
+.orb{
+ width:125px;height:125px;border-radius:50%;position:relative;
+ background:radial-gradient(circle at 35% 25%,white 0%,#8ff4ff 8%,#20b9ff 25%,#07538e 60%,#02182e 78%);
+ box-shadow:0 0 25px #00cfff,0 0 65px #008cff,inset 0 0 25px #b9faff;
+ animation:float 3s ease-in-out infinite;z-index:2
+}
+.orb:before,.orb:after{
+ content:"";position:absolute;inset:-17px;border:2px solid transparent;
+ border-top-color:#59eaff;border-bottom-color:#168cff;border-radius:50%;
+ animation:spin 4s linear infinite
+}
+.orb:after{inset:-30px;border-top-color:#168cff;border-bottom-color:#75f4ff;animation:spin 7s linear infinite reverse}
+@keyframes float{50%{transform:translateY(-9px) scale(1.05)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.orb.listening{animation:listen .5s infinite alternate}
+.orb.speaking{animation:speak .25s infinite alternate}
+@keyframes listen{to{transform:scale(1.16);box-shadow:0 0 45px #00ffcc,0 0 100px #00ccaa}}
+@keyframes speak{to{transform:scale(1.12);box-shadow:0 0 50px #65aaff,0 0 100px #176bff}}
+.ring{position:absolute;width:195px;height:195px;border-radius:50%;border:1px dashed #31caff;opacity:.6;animation:spin 14s linear infinite reverse}
+.ring2{position:absolute;width:225px;height:225px;border-radius:50%;border:1px solid #168cff;opacity:.3;animation:spin 20s linear infinite}
+.core-label{position:absolute;bottom:0;color:#65eaff;font-size:11px;letter-spacing:4px}
+.wave{height:32px;display:flex;gap:4px;justify-content:center;align-items:center}
+.wave span{width:3px;height:7px;border-radius:5px;background:#43dfff;box-shadow:0 0 8px #00bfff;animation:wave 1s ease-in-out infinite}
+.wave span:nth-child(2n){animation-delay:.2s}
+.wave span:nth-child(3n){animation-delay:.4s}
+@keyframes wave{50%{height:27px}}
+.panel{
+ background:rgba(9,34,62,.85);border:1px solid rgba(68,190,255,.35);
+ border-radius:16px;padding:16px;margin:14px 0;
+ backdrop-filter:blur(12px);box-shadow:0 8px 30px rgba(0,130,255,.12)
+}
+h3{color:#6de6ff;letter-spacing:1px;margin-top:3px}
+input,textarea{
+ width:100%;padding:13px;margin:7px 0;border:1px solid #347db0;
+ border-radius:10px;background:#06172c;color:white;font-size:15px;outline:none
+}
+input:focus,textarea:focus{border-color:#50e7ff;box-shadow:0 0 12px #008cff}
+textarea{min-height:135px;resize:vertical}
+button{
+ border:1px solid #48caff;border-radius:10px;padding:12px 15px;margin:4px;
+ background:linear-gradient(135deg,#087ac0,#06477e);
+ color:white;font-weight:bold;cursor:pointer
+}
+button:active{transform:scale(.96)}
+button:hover{box-shadow:0 0 15px #00aaff}
+.secondary{background:#183e60}
+.danger{background:#a52b45;border-color:#ff718c}
+.row{display:flex;flex-wrap:wrap;gap:6px}
+.row button{flex:1}
+#chat{height:270px;overflow-y:auto;background:rgba(1,13,29,.9);border-radius:12px;padding:12px;border:1px solid #174e76}
+.msg{padding:12px;margin:9px 0;border-radius:12px;line-height:1.5;animation:appear .3s}
+@keyframes appear{from{opacity:0;transform:translateY(10px)}to{opacity:1}}
+.user{background:linear-gradient(120deg,#145c87,#123e64);text-align:right}
+.bot{background:linear-gradient(120deg,#123b59,#0b2944);border-left:3px solid #43dfff}
+.small{color:#9bbbd7;font-size:12px}
+.status{color:#8fffc0}
+.item{background:#061a30;border:1px solid #245b80;padding:12px;border-radius:10px;margin:9px 0}
+.item strong{color:#67eaff}
+footer{text-align:center;color:#7faacb;font-size:12px;padding:20px}
+</style>
+</head>
+
+<body>
+<div class="container">
+<header>
+ <div class="ai-area">
+  <div class="ring2"></div><div class="ring"></div>
+  <div class="orb" id="orb"></div>
+  <div class="core-label">JARVIS AI CORE</div>
+ </div>
+ <h1>J.A.R.V.I.S</h1>
+ <div class="sub">PERSONAL INTELLIGENCE SYSTEM</div>
+ <div class="wave">
+  <span></span><span></span><span></span><span></span><span></span>
+  <span></span><span></span><span></span><span></span><span></span>
+ </div>
+ <p id="status">SYSTEM ONLINE</p>
+</header>
+
+<section class="panel">
+ <h3>🤖 Assistant Conversation</h3>
+ <div id="chat"></div>
+ <input id="question" placeholder="BOSS, kuch puchiye...">
+ <div class="row">
+  <button onclick="ask()">SEND</button>
+  <button onclick="startMic()">🎙 MIC</button>
+  <button class="secondary" onclick="stopVoice()">STOP VOICE</button>
+ </div>
+ <p class="small"><label><input type="checkbox" id="autoSpeak" checked style="width:auto"> Automatic voice reply</label></p>
+</section>
+
+<section class="panel">
+ <h3>📚 Bulk Memory System</h3>
+ <p class="small">Ek saath multiple Question aur Answer add karo.</p>
+ <textarea id="bulk" placeholder="Q: Bharat ki rajdhani kya hai?
+A: New Delhi.
+
+Q: Pani ka formula kya hai?
+A: H2O"></textarea>
+ <div class="row">
+  <button onclick="addBulk()">SAVE ALL Q&A</button>
+  <button class="secondary" onclick="document.getElementById('bulk').value=''">CLEAR</button>
+ </div>
+ <p id="bulkStatus" class="status"></p>
+</section>
+
+<section class="panel">
+ <h3>🧠 Memory Control Center</h3>
+ <input id="search" placeholder="Search saved questions..." oninput="showMemory()">
+ <p id="count" class="small"></p>
+ <div class="row">
+  <button class="secondary" onclick="exportMemory()">DOWNLOAD BACKUP</button>
+  <button class="secondary" onclick="document.getElementById('restoreFile').click()">RESTORE BACKUP</button>
+  <input type="file" id="restoreFile" accept=".json" hidden onchange="importMemory(event)">
+ </div>
+ <div id="memoryList"></div>
+</section>
+
+<section class="panel">
+ <h3>✏️ Add / Edit Memory</h3>
+ <input id="editQ" placeholder="Question">
+ <textarea id="editA" placeholder="Answer" style="min-height:85px"></textarea>
+ <div class="row">
+  <button onclick="saveSingle()">SAVE MEMORY</button>
+  <button class="secondary" onclick="clearEditor()">CLEAR</button>
+ </div>
+ <p id="editStatus" class="status"></p>
+</section>
+
+<footer>JARVIS V10 • CREATED BY PRIYANSHU GUPTA • OWNER: BOSS</footer>
+</div>
+
+<script>
+const KEY="jarvis_v10_memory";
+const CHATKEY="jarvis_v10_chat";
+const INDIA_ZONE="Asia/Kolkata";
+
+let memories=[];
+let recognition=null;
+let editingId=null;
+let batteryManager=null;
+
+try{
+ memories=JSON.parse(localStorage.getItem(KEY)||"[]");
+ if(!Array.isArray(memories))memories=[];
+}catch(e){memories=[]}
+
+/* INDIA DATE AND TIME */
+function getIndiaDate(){
+ return new Intl.DateTimeFormat("hi-IN",{
+  timeZone:INDIA_ZONE,
+  weekday:"long",
+  day:"numeric",
+  month:"long",
+  year:"numeric"
+ }).format(new Date());
+}
+function getIndiaTime(){
+ return new Intl.DateTimeFormat("en-IN",{
+  timeZone:INDIA_ZONE,
+  hour:"2-digit",
+  minute:"2-digit",
+  second:"2-digit",
+  hour12:true
+ }).format(new Date());
+}
+function dateAnswer(){
+ return "BOSS, aaj "+getIndiaDate()+" hai.";
+}
+function timeAnswer(){
+ return "BOSS, India mein abhi "+getIndiaTime()+" baj rahe hain.";
+}
+
+/* REAL BATTERY API - NO FAKE VALUES */
+async function getBatteryAnswer(){
+ if(!("getBattery" in navigator)){
+  return "BOSS, is browser mein phone Battery API available nahi hai. Main battery percentage verify nahi kar sakta.";
+ }
+ try{
+  if(!batteryManager){
+   batteryManager=await navigator.getBattery();
+  }
+  const percent=Math.round(batteryManager.level*100);
+  const charging=batteryManager.charging;
+  let result="BOSS, phone ki battery "+percent+" percent hai. ";
+  result+=charging?"Phone abhi charging par hai.":"Phone abhi charging par nahi hai.";
+  if(charging&&Number.isFinite(batteryManager.chargingTime)&&batteryManager.chargingTime>0){
+   const mins=Math.round(batteryManager.chargingTime/60);
+   result+=" Full charge hone mein lagbhag "+mins+" minute baaki hain.";
+  }
+  return result;
+ }catch(e){
+  return "BOSS, phone ki battery information browser ne access nahi karne di. Isliye main percentage nahi bata sakta.";
+ }
+}
+
+function saveMemory(){
+ localStorage.setItem(KEY,JSON.stringify(memories));
+ showMemory();
+}
+function clean(s){
+ return String(s||"").toLowerCase().normalize("NFKC")
+ .replace(/[^\p{L}\p{N}\s]/gu," ").replace(/\s+/g," ").trim();
+}
+function makeId(){
+ return Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+}
+
+/* BULK MEMORY */
+function addBulk(){
+ const lines=document.getElementById("bulk").value.replace(/\r/g,"").split("\n");
+ let q="",a="",mode="",added=0,updated=0,skipped=0;
+ function commit(){
+  if(!q.trim()||!a.trim()){if(q||a)skipped++;return}
+  const old=memories.find(x=>clean(x.q)===clean(q));
+  if(old){old.q=q.trim();old.a=a.trim();updated++}
+  else{memories.push({id:makeId(),q:q.trim(),a:a.trim()});added++}
+ }
+ for(const line of lines){
+  const t=line.trim();
+  if(/^Q\s*:/i.test(t)){
+   if(q||a)commit();
+   q=t.replace(/^Q\s*:/i,"").trim();a="";mode="q";
+  }else if(/^A\s*:/i.test(t)){
+   if(!q){skipped++;mode="";continue}
+   a=t.replace(/^A\s*:/i,"").trim();mode="a";
+  }else if(mode==="q"){q+=(q?"\n":"")+t}
+  else if(mode==="a"){a+=(a?"\n":"")+t}
+ }
+ if(q||a)commit();
+ saveMemory();
+ document.getElementById("bulkStatus").textContent=
+ `Added ${added} | Updated ${updated} | Skipped ${skipped}`;
+ document.getElementById("bulk").value="";
+}
+
+/* EDIT MEMORY */
+function saveSingle(){
+ const q=document.getElementById("editQ").value.trim();
+ const a=document.getElementById("editA").value.trim();
+ if(!q||!a){alert("Question aur answer dono likho.");return}
+ if(editingId){
+  const x=memories.find(m=>m.id===editingId);
+  if(x){x.q=q;x.a=a}
+  editingId=null;
+ }else{
+  const old=memories.find(m=>clean(m.q)===clean(q));
+  if(old)old.a=a;
+  else memories.push({id:makeId(),q,a});
+ }
+ saveMemory();clearEditor();
+ document.getElementById("editStatus").textContent="Memory saved!";
+}
+function clearEditor(){
+ editingId=null;
+ document.getElementById("editQ").value="";
+ document.getElementById("editA").value="";
+}
+function editMemory(id){
+ const x=memories.find(m=>m.id===id);
+ if(!x)return;
+ editingId=id;
+ document.getElementById("editQ").value=x.q;
+ document.getElementById("editA").value=x.a;
+ document.getElementById("editStatus").textContent="Editing memory...";
+ document.getElementById("editQ").scrollIntoView({behavior:"smooth"});
+}
+function deleteMemory(id){
+ if(!confirm("Delete this memory?"))return;
+ memories=memories.filter(x=>x.id!==id);
+ saveMemory();
+}
+function showMemory(){
+ const term=clean(document.getElementById("search").value);
+ const list=document.getElementById("memoryList");
+ const found=memories.filter(x=>!term||clean(x.q).includes(term)||clean(x.a).includes(term));
+ document.getElementById("count").textContent=`Total memories: ${memories.length} | Showing: ${found.length}`;
+ list.innerHTML="";
+ found.forEach(x=>{
+  const div=document.createElement("div");div.className="item";
+  const q=document.createElement("strong");q.textContent="Q: "+x.q;
+  const a=document.createElement("p");a.textContent="A: "+x.a;
+  const edit=document.createElement("button");edit.textContent="EDIT";edit.onclick=()=>editMemory(x.id);
+  const del=document.createElement("button");del.textContent="DELETE";del.className="danger";del.onclick=()=>deleteMemory(x.id);
+  div.append(q,a,edit,del);list.appendChild(div);
+ });
+}
+function memoryAnswer(question){
+ const found=memories.find(x=>clean(x.q)===clean(question));
+ return found?found.a:null;
+}
+
+/* COMMAND DETECTION */
+function localAnswer(q){
+ const s=clean(q);
+
+ if(/^(hello|hi|hey|namaste|नमस्ते)$/.test(s))
+  return "Hello BOSS! JARVIS reporting for duty.";
+
+ if(s.includes("time")||s.includes("samay")||s.includes("kitne baje")||s.includes("समय"))
+  return timeAnswer();
+
+ if(s.includes("date")||s.includes("tarikh")||s.includes("aaj ki date")||s.includes("तारीख")||s.includes("दिनांक"))
+  return dateAnswer();
+
+ if(s==="who are you"||s==="tum kaun ho")
+  return "I am JARVIS, your personal assistant. Created by Priyanshu Gupta.";
+
+ if(s.includes("kitni memory")||s.includes("how many memories"))
+  return "BOSS, total "+memories.length+" Q&A saved hain.";
+
+ return null;
+}
+
+function isBatteryQuestion(q){
+ const s=clean(q);
+ return s.includes("battery")||s.includes("बैटरी")||
+ s.includes("charge kitna")||s.includes("charging status");
+}
+
+/* CHAT */
+function addChatOnly(text,type){
+ const div=document.createElement("div");
+ div.className="msg "+type;div.textContent=text;
+ document.getElementById("chat").appendChild(div);
+}
+function addMessage(text,type){
+ addChatOnly(text,type);
+ let history=[];
+ try{history=JSON.parse(localStorage.getItem(CHATKEY)||"[]")}catch(e){}
+ history.push({text,type});
+ localStorage.setItem(CHATKEY,JSON.stringify(history.slice(-80)));
+ document.getElementById("chat").scrollTop=999999;
+}
+function restoreChat(){
+ let history=[];
+ try{history=JSON.parse(localStorage.getItem(CHATKEY)||"[]")}catch(e){}
+ if(history.length)history.forEach(x=>addChatOnly(x.text,x.type));
+ else addChatOnly("Hello BOSS! JARVIS systems online. Aapka assistant ready hai.","bot");
+}
+function speak(text){
+ const orb=document.getElementById("orb");
+ orb.classList.remove("listening","speaking");
+ if(!document.getElementById("autoSpeak").checked)return;
+ if(!("speechSynthesis" in window))return;
+ speechSynthesis.cancel();
+ orb.classList.add("speaking");
+ const u=new SpeechSynthesisUtterance(text);
+ u.lang="hi-IN";u.rate=.95;u.pitch=.9;
+ u.onend=()=>orb.classList.remove("speaking");
+ u.onerror=()=>orb.classList.remove("speaking");
+ speechSynthesis.speak(u);
+}
+function reply(text){addMessage(text,"bot");speak(text)}
+
+async function ask(){
+ const input=document.getElementById("question");
+ const q=input.value.trim();
+ if(!q)return;
+ input.value="";
+ addMessage(q,"user");
+
+ if(isBatteryQuestion(q)){
+  reply(await getBatteryAnswer());
+  return;
+ }
+ const local=localAnswer(q);
+ if(local){reply(local);return}
+ const answer=memoryAnswer(q);
+ if(answer!==null){reply(answer);return}
+ reply("BOSS, is exact question ka answer meri Memory mein saved nahi hai. Aap ise Memory Center mein add kar sakte hain.");
+}
+document.getElementById("question").addEventListener("keydown",e=>{
+ if(e.key==="Enter")ask();
+});
+
+/* MICROPHONE */
+function startMic(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){reply("BOSS, speech recognition is not supported in this browser.");return}
+ try{
+  recognition=new SR();
+  recognition.lang="hi-IN";
+  recognition.continuous=false;
+  recognition.interimResults=false;
+  recognition.onstart=()=>{
+   document.getElementById("orb").classList.add("listening");
+   document.getElementById("status").textContent="JARVIS LISTENING...";
+  };
+  recognition.onresult=e=>{
+   document.getElementById("question").value=e.results[0][0].transcript;
+   ask();
+  };
+  recognition.onerror=e=>{
+   document.getElementById("status").textContent="MIC ERROR: "+e.error;
+  };
+  recognition.onend=()=>{
+   document.getElementById("orb").classList.remove("listening");
+   document.getElementById("status").textContent="SYSTEM ONLINE";
+  };
+  recognition.start();
+ }catch(e){reply("Microphone start nahi ho paya. Chrome permission check karein.")}
+}
+function stopVoice(){
+ if(recognition)recognition.stop();
+ if("speechSynthesis" in window)speechSynthesis.cancel();
+ document.getElementById("orb").classList.remove("listening","speaking");
+ document.getElementById("status").textContent="VOICE STOPPED";
+}
+
+/* BACKUP */
+function exportMemory(){
+ const blob=new Blob([JSON.stringify(memories,null,2)],{type:"application/json"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download="JARVIS-Memory-Backup.json";
+ a.click();URL.revokeObjectURL(url);
+}
+function importMemory(event){
+ const file=event.target.files[0];if(!file)return;
+ const reader=new FileReader();
+ reader.onload=()=>{
+  try{
+   const data=JSON.parse(reader.result);
+   if(!Array.isArray(data))throw Error();
+   let count=0;
+   data.forEach(x=>{
+    if(!x||typeof x.q!=="string"||typeof x.a!=="string"||!x.q.trim()||!x.a.trim())return;
+    const old=memories.find(m=>clean(m.q)===clean(x.q));
+    if(old)old.a=x.a.trim();
+    else memories.push({id:makeId(),q:x.q.trim(),a:x.a.trim()});
+    count++;
+   });
+   saveMemory();alert(count+" memories imported.");
+  }catch(e){alert("Invalid backup file.")}
+  event.target.value="";
+ };
+ reader.readAsText(file);
+}
+
+restoreChat();
+showMemory();
+</script>
+</body>
+</html>
